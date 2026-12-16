@@ -17,8 +17,6 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   private pivot = new THREE.Group();
   private spinVel = 0;
-  private zoom = 1;
-  private zoomTarget = 1;
   private burst = 0;
   private burstTarget = 0;
   private snow: THREE.Points;
@@ -39,6 +37,10 @@ export class Stage {
     rim.position.set(5, 3, -6);
     this.scene.add(key, rim);
 
+    const lookY = item.height * 0.4;
+    this.camera.position.set(0, lookY + 3.2, 15);
+    this.camera.lookAt(0, lookY, 0);
+
     this.pivot.add(item.object);
     this.scene.add(this.pivot);
 
@@ -49,10 +51,6 @@ export class Stage {
 
   spin(speed: number) {
     this.spinVel = THREE.MathUtils.clamp(this.spinVel + speed * 2.5, -12, 12);
-  }
-
-  zoomBy(dy: number) {
-    this.zoomTarget = THREE.MathUtils.clamp(this.zoomTarget * (1 + dy * 4), 0.6, 2.4);
   }
 
   /** Keeps snow falling from above the hand (x: 0 left to 1 right) for a moment. */
@@ -72,13 +70,8 @@ export class Stage {
   update(dt: number, t: number) {
     this.spinVel *= Math.exp(-1.6 * dt);
     this.pivot.rotation.y += (IDLE_SPIN + this.spinVel) * dt;
-    this.zoom += (this.zoomTarget - this.zoom) * (1 - Math.exp(-6 * dt));
     this.burst += (this.burstTarget - this.burst) * (1 - Math.exp(-4 * dt));
 
-    const lookY = this.item.height * 0.4;
-    const dist = 15 / this.zoom;
-    this.camera.position.set(0, lookY + 3.2 / this.zoom, dist);
-    this.camera.lookAt(0, lookY, 0);
 
     this.item.update(t, this.burst);
     this.updateSnow(dt, t);

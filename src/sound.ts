@@ -19,7 +19,6 @@ const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 export class Sound {
   readonly stream: MediaStream;
-  private bell: Tone.PolySynth;
   private sparkle: Tone.PolySynth;
   private noise: Tone.NoiseSynth;
   private sweep: Tone.Filter;
@@ -32,14 +31,6 @@ export class Sound {
 
   private constructor() {
     const reverb = new Tone.Reverb({ decay: 3, wet: 0.35 }).toDestination();
-
-    this.bell = new Tone.PolySynth(Tone.FMSynth, {
-      harmonicity: 3.01,
-      modulationIndex: 10,
-      envelope: { attack: 0.001, decay: 1.2, sustain: 0, release: 0.8 },
-      modulationEnvelope: { attack: 0.001, decay: 0.4, sustain: 0, release: 0.4 },
-    }).connect(reverb);
-    this.bell.volume.value = -14;
 
     this.sparkle = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: 'triangle' },
@@ -86,10 +77,6 @@ export class Sound {
 
   get muted() { return Tone.getDestination().mute; }
   set muted(m: boolean) { Tone.getDestination().mute = m; }
-
-  chime() {
-    this.bell.triggerAttackRelease(pick(PENTATONIC), '8n');
-  }
 
   whoosh(direction: number) {
     const now = Tone.now();

@@ -55,9 +55,8 @@ resize();
 
 // --- Gestures → actions ---
 let sound: Sound | null = null;
-const ACTIONS: Record<ActionName, (value: number, started: boolean) => void> = {
+const ACTIONS: Record<ActionName, (value: number) => void> = {
   spin: (v) => { stage.spin(v); sound?.whoosh(v); },
-  zoom: (v, started) => { stage.zoomBy(v); if (started) sound?.chime(); },
   burst: () => { stage.burstOut(); sound?.burst(); },
   gather: () => { stage.gather(); sound?.gather(); },
   snow: (x) => { stage.snowAt(x); sound?.tinkle(); },
@@ -72,21 +71,20 @@ for (const name of Object.keys(GESTURE_ACTIONS) as GestureName[]) {
   hintEls.set(name, li);
 }
 
-function fire(e: GestureEvent, started: boolean) {
-  ACTIONS[GESTURE_ACTIONS[e.name]](e.value, started);
+function fire(e: GestureEvent) {
+  ACTIONS[GESTURE_ACTIONS[e.name]](e.value);
   const li = hintEls.get(e.name)!;
   li.classList.add('on');
   clearTimeout(hintTimers.get(e.name));
   hintTimers.set(e.name, window.setTimeout(() => li.classList.remove('on'), 500));
 }
 
-if (import.meta.env.DEV) Object.assign(window, { fire: (name: GestureName, value = 1) => fire({ name, value }, true) });
+if (import.meta.env.DEV) Object.assign(window, { fire: (name: GestureName, value = 1) => fire({ name, value }) });
 
 // --- Main loop ---
 const detector = new GestureDetector();
 let hands: Hands | null = null;
 let recorder: Recorder | null = null;
-let active = new Set<GestureName>();
 let last = performance.now();
 let fpsFrames = 0, fpsTime = 0;
 
@@ -95,12 +93,7 @@ function tick(now: number) {
   last = now;
 
   if (hands) {
-    const nowActive = new Set<GestureName>();
-    for (const e of detector.update(hands.step(now))) {
-      fire(e, !active.has(e.name));
-      nowActive.add(e.name);
-    }
-    active = nowActive;
+    for (const e of detector.update(hands.step(now))) fire(e);
     watchFps(dt);
   }
 

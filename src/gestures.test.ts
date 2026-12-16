@@ -65,17 +65,6 @@ describe('GestureDetector', () => {
     expect(run(frames)).not.toContain('openPalm');
   });
 
-  it('reports pinch drag upward as positive', () => {
-    const d = new GestureDetector();
-    d.update(at(0, 0.5, 0.6, 0.1));
-    const [e] = d.update(at(33, 0.5, 0.5, 0.1));
-    expect(e).toEqual({ name: 'pinchDrag', value: expect.closeTo(0.1, 5) });
-  });
-
-  it('stops the pinch once the fingers open past the release gap', () => {
-    expect(run([at(0, 0.5, 0.5, 0.1), at(33, 0.5, 0.5, 0.45), at(66, 0.5, 0.5, 1)])).toEqual(['pinchDrag', 'pinchDrag']);
-  });
-
   it('fires sprinkle while the thumb rubs across bunched, downward fingertips', () => {
     const frames = [0, 1, 0, 1, 0].map((k, i) => sprinkle(i * 80, k));
     const d = new GestureDetector();
@@ -88,13 +77,11 @@ describe('GestureDetector', () => {
     expect(run([0, 80, 160, 240, 320].map((t) => sprinkle(t, 0, 'Closed_Fist')))).toEqual([]);
   });
 
-  it('does not treat the sprinkle pose as a pinch or a fist', () => {
-    const names = run([0, 1, 0, 1, 0, 1].map((k, i) => sprinkle(i * 80, k, 'Closed_Fist')));
-    expect(names).not.toContain('pinchDrag');
-    expect(names).not.toContain('fist');
+  it('does not treat the sprinkle pose as a fist', () => {
+    expect(run([0, 1, 0, 1, 0, 1].map((k, i) => sprinkle(i * 80, k, 'Closed_Fist')))).not.toContain('fist');
   });
 
-  it('does not sprinkle on an upward pinch', () => {
+  it('does not sprinkle with fingertips pinched upward', () => {
     expect(run([0, 80, 160].map((t) => at(t, 0.5, 0.5, 0.1)))).not.toContain('sprinkle');
   });
 

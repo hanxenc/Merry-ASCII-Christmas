@@ -1,10 +1,9 @@
-export type GestureName = 'swipe' | 'pinchDrag' | 'openPalm' | 'fist' | 'sprinkle';
-export type ActionName = 'spin' | 'zoom' | 'burst' | 'gather' | 'snow';
+export type GestureName = 'swipe' | 'openPalm' | 'fist' | 'sprinkle';
+export type ActionName = 'spin' | 'burst' | 'gather' | 'snow';
 
 // Change what each gesture does here.
 export const GESTURE_ACTIONS: Record<GestureName, ActionName> = {
   swipe: 'spin',
-  pinchDrag: 'zoom',
   openPalm: 'burst',
   fist: 'gather',
   sprinkle: 'snow',
@@ -12,7 +11,6 @@ export const GESTURE_ACTIONS: Record<GestureName, ActionName> = {
 
 export const GESTURE_HINTS: Record<GestureName, { icon: string; label: string }> = {
   swipe: { icon: '👋', label: 'Swipe' },
-  pinchDrag: { icon: '🤏', label: 'Pinch + drag' },
   openPalm: { icon: '🖐️', label: 'Open palm' },
   fist: { icon: '✊', label: 'Fist' },
   sprinkle: { icon: '🤌', label: 'Sprinkle' },
@@ -30,15 +28,12 @@ export interface HandFrame {
 }
 
 /**
- * swipe: signed speed in screen widths/s. pinchDrag: upward movement in screen heights.
- * sprinkle: hand x position, 0 (left) to 1 (right). Others: 1.
+ * swipe: signed speed in screen widths/s. sprinkle: hand x position, 0 (left) to 1 (right). Others: 1.
  */
 export interface GestureEvent { name: GestureName; value: number }
 
 const WRIST = 0, THUMB_TIP = 4, INDEX_BASE = 5, INDEX_TIP = 8, MIDDLE_BASE = 9, MIDDLE_TIP = 12;
 const HOLD_MS = 250;
-const PINCH_ON = 0.35;
-const PINCH_OFF = 0.55;
 const TRAIL_MS = 150;
 const SWIPE_SPEED = 1.2;
 const STILL_SPEED = 0.5;
@@ -50,8 +45,6 @@ const RUB_REVERSALS = 2;
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class GestureDetector {
-  private pinching = false;
-  private pinchY = 0;
   private shape = '';
   private shapeSince = 0;
   private shapeFired = false;
@@ -63,7 +56,6 @@ export class GestureDetector {
 
   update(frame: HandFrame | null): GestureEvent[] {
     if (!frame) {
-      this.pinching = false;
       this.shape = '';
       this.trail = [];
       this.rubDir = 0;
@@ -83,24 +75,10 @@ export class GestureDetector {
       if (this.trackRub((dist(lm[THUMB_TIP], lm[INDEX_TIP]) - dist(lm[THUMB_TIP], lm[MIDDLE_TIP])) / palm, time)) {
         events.push({ name: 'sprinkle', value: lm[INDEX_TIP].x });
       }
-      this.pinching = false;
       this.shape = '';
       return events;
     }
     this.rubDir = 0;
-
-    const pinchRatio = dist(lm[THUMB_TIP], lm[INDEX_TIP]) / palm;
-    const pinchY = (lm[THUMB_TIP].y + lm[INDEX_TIP].y) / 2;
-    if (!this.pinching && pinchRatio < PINCH_ON) {
-      this.pinching = true;
-      this.pinchY = pinchY;
-    } else if (this.pinching && pinchRatio > PINCH_OFF) {
-      this.pinching = false;
-    }
-    if (this.pinching) {
-      events.push({ name: 'pinchDrag', value: this.pinchY - pinchY });
-      this.pinchY = pinchY;
-    }
 
     this.trail.push({ x: lm[WRIST].x, t: time });
     while (this.trail.length > 1 && time - this.trail[0].t > TRAIL_MS) this.trail.shift();
@@ -108,14 +86,14 @@ export class GestureDetector {
     const dt = (time - first.t) / 1000;
     const speed = dt > 0.05 ? (lm[WRIST].x - first.x) / dt : 0;
 
-    if (!this.pinching && Math.abs(speed) > SWIPE_SPEED && time - this.lastSwipe > SWIPE_COOLDOWN_MS) {
+    if (Math.abs(speed) > SWIPE_SPEED && time - this.lastSwipe > SWIPE_COOLDOWN_MS) {
       events.push({ name: 'swipe', value: speed });
       this.lastSwipe = time;
       this.trail = [];
     }
 
     // A held shape fires once, and only while the hand is fairly still, so a swipe doesn't also burst.
-    const shape = this.pinching ? '' : frame.category;
+    const shape = frame.category;
     if (shape !== this.shape || Math.abs(speed) > STILL_SPEED) {
       if (shape !== this.shape) this.shapeFired = false;
       this.shape = shape;
