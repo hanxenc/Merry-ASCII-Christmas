@@ -131,8 +131,9 @@ goBtn.disabled = false;
 goBtn.textContent = 'Start';
 goBtn.onclick = async () => {
   $('start').hidden = true;
-  sound = await Sound.start();
-  recorder = new Recorder(camCanvas, stageCanvas, sound.stream);
+  // Sound must not hold up the camera: some browsers never finish starting audio.
+  Sound.start().then((s) => (sound = s), console.error);
+  recorder = new Recorder(camCanvas, stageCanvas, () => sound?.stream ?? null);
   camMsg.textContent = 'Starting camera…';
   try {
     const video = document.createElement('video');

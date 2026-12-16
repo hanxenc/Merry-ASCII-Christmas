@@ -8,7 +8,7 @@ export class Recorder {
   private rec: MediaRecorder | null = null;
   private timer = 0;
 
-  constructor(private top: HTMLCanvasElement, private bottom: HTMLCanvasElement, private audio: MediaStream | null) {}
+  constructor(private top: HTMLCanvasElement, private bottom: HTMLCanvasElement, private audio: () => MediaStream | null) {}
 
   get recording() { return this.rec !== null; }
 
@@ -26,7 +26,7 @@ export class Recorder {
     this.canvas.width = WIDTH;
     this.canvas.height = Math.round(WIDTH * (top.clientHeight + bottom.clientHeight) / top.clientWidth / 2) * 2;
     const stream = this.canvas.captureStream(30);
-    this.audio?.getAudioTracks().forEach((t) => stream.addTrack(t));
+    this.audio()?.getAudioTracks().forEach((t) => stream.addTrack(t));
 
     const mimeType = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
       .find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
