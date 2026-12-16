@@ -6,40 +6,20 @@ const TIER_H = 1.1;
 const tierBase = (i: number) => 0.9 + i * 0.62;
 const tierRadius = (i: number) => 2.2 - i * 0.28;
 
-/** Scattered pieces: each has a home position on the tree and a direction it flies out to on burst. */
+/** Pieces placed on the tree, each with a random phase for twinkling. */
 class Scatter {
   readonly home: Float32Array;
-  readonly out: Float32Array;
   readonly phase: Float32Array;
 
   constructor(readonly count: number, place: (i: number) => THREE.Vector3) {
     this.home = new Float32Array(count * 3);
-    this.out = new Float32Array(count * 3);
     this.phase = new Float32Array(count);
-    const v = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
       const p = place(i);
       this.home.set([p.x, p.y, p.z], i * 3);
-      v.set(p.x, p.y - 2.4, p.z).normalize().add(randomUnit().multiplyScalar(0.5)).normalize();
-      v.multiplyScalar(1.2 + Math.random() * 1.6);
-      this.out.set([v.x, v.y + 0.8, v.z], i * 3);
       this.phase[i] = Math.random() * Math.PI * 2;
     }
   }
-
-  position(i: number, burst: number, t: number, into: THREE.Vector3) {
-    const k = i * 3;
-    const wobble = Math.sin(t * 2 + this.phase[i]) * 0.15 * burst;
-    return into.set(
-      this.home[k] + this.out[k] * burst + wobble,
-      this.home[k + 1] + this.out[k + 1] * burst + wobble,
-      this.home[k + 2] + this.out[k + 2] * burst,
-    );
-  }
-}
-
-function randomUnit() {
-  return new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
 }
 
 function onCone(i: number, f: number, angle: number, inset = 1) {
@@ -113,7 +93,7 @@ export function createTree(): StageObject {
     return onCone(Math.floor(Math.random() * TIERS), Math.random() * 0.85, Math.random() * Math.PI * 2, 1.02);
   });
   const lightGeo = new THREE.BufferGeometry();
-  lightGeo.setAttribute('position', new THREE.BufferAttribute(lights.home.slice(), 3));
+  lightGeo.setAttribute('position', new THREE.BufferAttribute(lights.home, 3));
   lightGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(lights.count * 3), 3));
   const lightPoints = new THREE.Points(
     lightGeo,
@@ -128,6 +108,10 @@ export function createTree(): StageObject {
     new THREE.MeshStandardMaterial({ color: '#ff2a3d', emissive: '#b0101e', roughness: 0.3 }),
     baubleCount,
   );
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < baubleCount; i++) {
+    baubleMesh.setMatrixAt(i, m.makeTranslation(baubles.home[i * 3], baubles.home[i * 3 + 1], baubles.home[i * 3 + 2]));
+  }
   root.add(baubleMesh);
 
   const starY = tierBase(TIERS - 1) + TIER_H + 0.15;
@@ -140,34 +124,21 @@ export function createTree(): StageObject {
   star.add(sparkle, new THREE.PointLight('#ffd970', 6, 6));
   root.add(star);
 
-  const v = new THREE.Vector3();
-  const m = new THREE.Matrix4();
   return {
     object: root,
     height: starY + 0.5,
-    update(t, burst) {
-      body.scale.setScalar(1 - 0.25 * burst);
-
-      const pos = lightGeo.attributes.position as THREE.BufferAttribute;
+    update(t) {
       const col = lightGeo.attributes.color as THREE.BufferAttribute;
       for (let i = 0; i < lights.count; i++) {
-        lights.position(i, burst, t, v);
-        pos.setXYZ(i, v.x, v.y, v.z);
         const twinkle = 0.8 + 0.2 * Math.sin(t * 3 + lights.phase[i]);
         const c = lightColors[i];
         col.setXYZ(i, c.r * twinkle, c.g * twinkle, c.b * twinkle);
       }
-      pos.needsUpdate = true;
       col.needsUpdate = true;
 
-      for (let i = 0; i < baubleCount; i++) {
-        baubleMesh.setMatrixAt(i, m.makeTranslation(baubles.position(i, burst, t, v)));
-      }
-      baubleMesh.instanceMatrix.needsUpdate = true;
-
-      star.position.y = starY + burst * 0.5 + Math.sin(t * 1.5) * 0.05;
+      star.position.y = starY + Math.sin(t * 1.5) * 0.05;
       star.rotation.y = t * 0.8;
-      sparkle.scale.setScalar(1.6 + Math.sin(t * 4) * 0.2 + burst * 0.4);
+      sparkle.scale.setScalar(1.6 + Math.sin(t * 4) * 0.2);
     },
   };
 }

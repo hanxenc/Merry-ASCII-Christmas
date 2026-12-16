@@ -20,7 +20,6 @@ export class Hands {
   private lastVideoTime = -1;
   private hands: NormalizedLandmark[][] = [];
   private world: Landmark[][] = [];
-  private categories: string[] = [];
   private sides: string[] = [];
 
   constructor(private recognizer: GestureRecognizer, private video: HTMLVideoElement, private canvas: HTMLCanvasElement) {
@@ -37,7 +36,6 @@ export class Hands {
       const res = this.recognizer.recognizeForVideo(video, now);
       this.hands = res.landmarks;
       this.world = res.worldLandmarks;
-      this.categories = res.gestures.map((g) => g[0]?.categoryName ?? 'None');
       this.sides = res.handedness.map((h) => h[0]?.categoryName ?? 'Hand');
     }
     this.draw();
@@ -46,7 +44,6 @@ export class Hands {
       frames.set(key, {
         landmarks: hand.map((p) => ({ x: 1 - p.x, y: p.y })),
         world: this.world[i],
-        category: this.categories[i],
         time: now,
       });
     });

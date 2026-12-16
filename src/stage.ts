@@ -1,15 +1,17 @@
 import * as THREE from 'three';
+import { RADIUS, STRIDE, createSleigh } from './sleigh';
 
 /** Anything the hands can play with. Swap the tree for another object by implementing this. */
 export interface StageObject {
   object: THREE.Object3D;
   height: number;
-  /** burst: 0 = assembled, 1 = fully burst apart. */
-  update(time: number, burst: number): void;
+  update(time: number): void;
 }
 
-const IDLE_SPIN = 0.18;
 const SNOW_PER_SEC = 90;
+const SLEIGH_SPEED = 0.9;
+// The legs' turn through their stride per second at a full gallop.
+const GALLOP = ((RADIUS * SLEIGH_SPEED) / STRIDE) * Math.PI * 2;
 const HIDDEN_Y = -50;
 
 export class Stage {
@@ -17,14 +19,19 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   private pivot = new THREE.Group();
   private spinVel = 0;
-  private burst = 0;
-  private burstTarget = 0;
   private snow: THREE.Points;
   private snowSpeed: Float32Array;
   private snowNext = 0;
   private emitters: { x: number; left: number; budget: number }[] = [];
   private ground: THREE.Points;
   private groundRadius: Float32Array;
+  private sleigh: ReturnType<typeof createSleigh> | null = null;
+  // Starts behind the tree, so the first sleigh comes out from behind it.
+  private sleighAngle = -Math.PI / 2 - 0.7;
+  private sleighVel = 0;
+  private strain = 0;
+  private gait = 0;
+  private chained = false;
 
   constructor(private item: StageObject) {
     this.scene.background = new THREE.Color('#05070c');
@@ -47,8 +54,9 @@ export class Stage {
     this.scene.add(this.snow, this.ground);
   }
 
-  spin(speed: number) {
-    this.spinVel = THREE.MathUtils.clamp(this.spinVel + speed * 2.5, -12, 12);
+  /** Spins at a rate that follows the finger (radians/s); once the finger stops, the tree coasts to a stop. */
+  spin(rate: number) {
+    this.spinVel = THREE.MathUtils.clamp(rate * 0.5, -8, 8);
   }
 
   /** Keeps snow falling from above a hand (x: 0 left to 1 right) for a moment. Each hand gets its own spot. */
@@ -59,8 +67,33 @@ export class Stage {
     else this.emitters.push({ x: wx, left: 0.25, budget: 0 });
   }
 
-  burstOut() { this.burstTarget = 1; }
-  gather() { this.burstTarget = 0; }
+  /**
+   * Brings in the reindeer and sled (only ever one) and keeps them running round the tree; they coast to a stop.
+   * Chained to the ball, they gallop on the spot instead.
+   */
+  walk() {
+    this.ensureSleigh();
+    if (this.chained) this.strain = 1;
+    else this.sleighVel = SLEIGH_SPEED;
+  }
+
+  /** Swaps the sled for an iron ball and chain, which stops the reindeer where they are. */
+  chain() {
+    this.ensureSleigh();
+    this.chained = true;
+    this.sleighVel = 0;
+  }
+
+  unchain() {
+    this.chained = false;
+    this.strain = 0;
+  }
+
+  private ensureSleigh() {
+    if (this.sleigh) return;
+    this.sleigh = createSleigh();
+    this.scene.add(this.sleigh.object);
+  }
 
   setAspect(aspect: number) {
     this.camera.aspect = aspect;
@@ -68,11 +101,18 @@ export class Stage {
   }
 
   update(dt: number, t: number) {
-    this.spinVel *= Math.exp(-1.6 * dt);
-    this.pivot.rotation.y += (IDLE_SPIN + this.spinVel) * dt;
-    this.burst += (this.burstTarget - this.burst) * (1 - Math.exp(-4 * dt));
+    this.spinVel *= Math.exp(-0.7 * dt);
+    this.pivot.rotation.y += this.spinVel * dt;
 
-    this.item.update(t, this.burst);
+    this.item.update(t);
+    if (this.sleigh) {
+      this.sleighVel *= Math.exp(-0.9 * dt);
+      this.strain *= Math.exp(-2 * dt);
+      this.sleighAngle += this.sleighVel * dt;
+      const pace = Math.max(this.sleighVel / SLEIGH_SPEED, this.strain);
+      this.gait += pace * GALLOP * dt;
+      this.sleigh.update(this.sleighAngle, pace, this.gait, this.chained);
+    }
     this.updateSnow(dt, t);
     this.updateGround(t);
   }
@@ -100,11 +140,10 @@ export class Stage {
 
   private updateGround(t: number) {
     const col = this.ground.geometry.attributes.color as THREE.BufferAttribute;
-    const shock = 0.4 + this.burst * 0.25;
     for (let i = 0; i < col.count; i++) {
       const wave = 0.5 + 0.5 * Math.sin(this.groundRadius[i] * 2.2 - t * 2.4);
-      const b = 0.25 + shock * wave;
-      col.setXYZ(i, 0.85 * b, 0.68 * b, 0.32 * b);
+      const b = 0.16 + 0.26 * wave;
+      col.setXYZ(i, 0.75 * b, 0.64 * b, 0.4 * b);
     }
     col.needsUpdate = true;
   }

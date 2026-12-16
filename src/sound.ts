@@ -97,18 +97,15 @@ export class Sound {
     this.noise.triggerAttackRelease(0.35, now);
   }
 
+  clank() {
+    const now = this.startOnce('clank', 0.3);
+    if (now === null) return;
+    this.sweep.frequency.setValueAtTime(180, now);
+    this.noise.triggerAttackRelease(0.15, now);
+  }
+
   tinkle() {
     const now = this.startOnce('sparkle', 0.25);
     if (now !== null) this.sparkle.triggerAttackRelease(pick(PENTATONIC), '32n', now, 0.4);
-  }
-
-  burst() {
-    const now = this.startOnce('sparkle', 0.3);
-    if (now !== null) ['C6', 'E6', 'G6', 'C7', 'E7'].forEach((n, i) => this.sparkle.triggerAttackRelease(n, '16n', now + i * 0.05));
-  }
-
-  gather() {
-    const now = this.startOnce('sparkle', 0.35);
-    if (now !== null) ['E7', 'C7', 'G6', 'E6', 'C6'].forEach((n, i) => this.sparkle.triggerAttackRelease(n, '16n', now + i * 0.06));
   }
 }

@@ -31,9 +31,9 @@ composer.addPass(new OutputPass());
 
 // Slow devices step down: first fewer pixels, then bigger character cells.
 const QUALITY = [
-  { ratio: Math.min(devicePixelRatio, 2), cellsAcross: 80 },
-  { ratio: 1, cellsAcross: 80 },
-  { ratio: 1, cellsAcross: 60 },
+  { ratio: Math.min(devicePixelRatio, 2), cellsAcross: 120 },
+  { ratio: 1, cellsAcross: 120 },
+  { ratio: 1, cellsAcross: 90 },
 ];
 let quality = 0;
 
@@ -45,7 +45,7 @@ function resize() {
   composer.setPixelRatio(ratio);
   composer.setSize(w, h);
   ascii.uniforms.resolution.value.set(w * ratio, h * ratio);
-  ascii.uniforms.cellSize.value = Math.max(4 * ratio, (w * ratio) / cellsAcross);
+  ascii.uniforms.cellSize.value = Math.max(2.5 * ratio, (w * ratio) / cellsAcross);
   stage.setAspect(w / h);
   camCanvas.width = camCanvas.clientWidth * ratio;
   camCanvas.height = camCanvas.clientHeight * ratio;
@@ -57,9 +57,10 @@ resize();
 let sound: Sound | null = null;
 const ACTIONS: Record<ActionName, (value: number) => void> = {
   spin: (v) => { stage.spin(v); sound?.whoosh(v); },
-  burst: () => { stage.burstOut(); sound?.burst(); },
-  gather: () => { stage.gather(); sound?.gather(); },
   snow: (x) => { stage.snowAt(x); sound?.tinkle(); },
+  sleigh: () => { stage.walk(); sound?.tinkle(); },
+  chain: () => { stage.chain(); sound?.clank(); },
+  unchain: () => { stage.unchain(); sound?.tinkle(); },
 };
 
 const hintEls = new Map<GestureName, HTMLLIElement>();
