@@ -83,7 +83,7 @@ function fire(e: GestureEvent) {
 if (import.meta.env.DEV) Object.assign(window, { fire: (name: GestureName, value = 1) => fire({ name, value }) });
 
 // --- Main loop ---
-const detector = new GestureDetector();
+const detectors = new Map<string, GestureDetector>();
 const debugEl = new URLSearchParams(location.search).has('debug') ? $('debug') : null;
 let hands: Hands | null = null;
 let recorder: Recorder | null = null;
@@ -95,8 +95,13 @@ function tick(now: number) {
   last = now;
 
   if (hands) {
-    for (const e of detector.update(hands.step(now))) fire(e);
-    if (debugEl) debugEl.textContent = detector.debug;
+    const frames = hands.step(now);
+    for (const key of new Set([...detectors.keys(), ...frames.keys()])) {
+      let detector = detectors.get(key);
+      if (!detector) detectors.set(key, (detector = new GestureDetector()));
+      for (const e of detector.update(frames.get(key) ?? null)) fire(e);
+    }
+    if (debugEl) debugEl.textContent = [...detectors].map(([key, d]) => `${key}: ${d.debug}`).join('\n');
     watchFps(dt);
   }
 

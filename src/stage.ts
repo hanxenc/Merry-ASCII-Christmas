@@ -22,9 +22,7 @@ export class Stage {
   private snow: THREE.Points;
   private snowSpeed: Float32Array;
   private snowNext = 0;
-  private snowBudget = 0;
-  private snowX = 0;
-  private snowFor = 0;
+  private emitters: { x: number; left: number; budget: number }[] = [];
   private ground: THREE.Points;
   private groundRadius: Float32Array;
 
@@ -53,10 +51,12 @@ export class Stage {
     this.spinVel = THREE.MathUtils.clamp(this.spinVel + speed * 2.5, -12, 12);
   }
 
-  /** Keeps snow falling from above the hand (x: 0 left to 1 right) for a moment. */
+  /** Keeps snow falling from above a hand (x: 0 left to 1 right) for a moment. Each hand gets its own spot. */
   snowAt(x: number) {
-    this.snowX = (x - 0.5) * 9;
-    this.snowFor = 0.25;
+    const wx = (x - 0.5) * 9;
+    const near = this.emitters.find((e) => Math.abs(e.x - wx) < 1.5);
+    if (near) Object.assign(near, { x: wx, left: 0.25 });
+    else this.emitters.push({ x: wx, left: 0.25, budget: 0 });
   }
 
   burstOut() { this.burstTarget = 1; }
@@ -72,7 +72,6 @@ export class Stage {
     this.pivot.rotation.y += (IDLE_SPIN + this.spinVel) * dt;
     this.burst += (this.burstTarget - this.burst) * (1 - Math.exp(-4 * dt));
 
-
     this.item.update(t, this.burst);
     this.updateSnow(dt, t);
     this.updateGround(t);
@@ -80,15 +79,16 @@ export class Stage {
 
   private updateSnow(dt: number, t: number) {
     const pos = this.snow.geometry.attributes.position as THREE.BufferAttribute;
-    if (this.snowFor > 0) {
-      this.snowFor -= dt;
-      this.snowBudget += SNOW_PER_SEC * dt;
-      for (; this.snowBudget >= 1; this.snowBudget--) {
+    for (const e of this.emitters) {
+      e.left -= dt;
+      e.budget += SNOW_PER_SEC * dt;
+      for (; e.budget >= 1; e.budget--) {
         const i = this.snowNext;
         this.snowNext = (i + 1) % pos.count;
-        pos.setXYZ(i, this.snowX + (Math.random() - 0.5) * 4, 8 + Math.random(), -3 + Math.random() * 6);
+        pos.setXYZ(i, e.x + (Math.random() - 0.5) * 4, 8 + Math.random(), -3 + Math.random() * 6);
       }
     }
+    this.emitters = this.emitters.filter((e) => e.left > 0);
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i);
       if (y <= HIDDEN_Y) continue;

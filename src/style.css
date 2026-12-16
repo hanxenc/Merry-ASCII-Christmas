@@ -34,6 +34,7 @@ canvas { display: block; width: 100%; height: 100%; }
   position: absolute; left: 0.4rem; bottom: 0.4rem; right: 0.4rem;
   font: 0.7rem ui-monospace, Consolas, monospace; color: #fff;
   text-shadow: 0 0 3px #000, 0 0 3px #000;
+  white-space: pre-line;
   pointer-events: none;
 }
 #debug:empty { display: none; }

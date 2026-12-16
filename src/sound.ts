@@ -78,30 +78,37 @@ export class Sound {
   get muted() { return Tone.getDestination().mute; }
   set muted(m: boolean) { Tone.getDestination().mute = m; }
 
-  whoosh(direction: number) {
+  private lastPlayed = new Map<string, number>();
+
+  /** Starts a sound at most once per gap, so two hands doing the same gesture together don't clash. */
+  private startOnce(key: string, gap: number): number | null {
     const now = Tone.now();
+    if (now - (this.lastPlayed.get(key) ?? -Infinity) < gap) return null;
+    this.lastPlayed.set(key, now);
+    return now;
+  }
+
+  whoosh(direction: number) {
+    const now = this.startOnce('whoosh', 0.4);
+    if (now === null) return;
     const [from, to] = direction > 0 ? [300, 3000] : [3000, 300];
     this.sweep.frequency.setValueAtTime(from, now);
     this.sweep.frequency.exponentialRampToValueAtTime(to, now + 0.35);
     this.noise.triggerAttackRelease(0.35, now);
   }
 
-  private lastTinkle = 0;
-
   tinkle() {
-    const now = Tone.now();
-    if (now - this.lastTinkle < 0.25) return;
-    this.lastTinkle = now;
-    this.sparkle.triggerAttackRelease(pick(PENTATONIC), '32n', now, 0.4);
+    const now = this.startOnce('sparkle', 0.25);
+    if (now !== null) this.sparkle.triggerAttackRelease(pick(PENTATONIC), '32n', now, 0.4);
   }
 
   burst() {
-    const now = Tone.now();
-    ['C6', 'E6', 'G6', 'C7', 'E7'].forEach((n, i) => this.sparkle.triggerAttackRelease(n, '16n', now + i * 0.05));
+    const now = this.startOnce('sparkle', 0.3);
+    if (now !== null) ['C6', 'E6', 'G6', 'C7', 'E7'].forEach((n, i) => this.sparkle.triggerAttackRelease(n, '16n', now + i * 0.05));
   }
 
   gather() {
-    const now = Tone.now();
-    ['E7', 'C7', 'G6', 'E6', 'C6'].forEach((n, i) => this.sparkle.triggerAttackRelease(n, '16n', now + i * 0.06));
+    const now = this.startOnce('sparkle', 0.35);
+    if (now !== null) ['E7', 'C7', 'G6', 'E6', 'C6'].forEach((n, i) => this.sparkle.triggerAttackRelease(n, '16n', now + i * 0.06));
   }
 }
