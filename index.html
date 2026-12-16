@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070c" />
+    <title>ASCII Hands</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="app">
+      <section id="cam-wrap">
+        <canvas id="cam"></canvas>
+        <p id="cam-msg"></p>
+      </section>
+      <section id="stage-wrap">
+        <canvas id="stage"></canvas>
+        <div id="controls">
+          <button id="mute" aria-label="Mute">🔊</button>
+          <button id="record" aria-label="Record clip">● Rec</button>
+        </div>
+        <ul id="hints"></ul>
+      </section>
+
+      <div id="start">
+        <h1>ASCII Hands</h1>
+        <p class="sub">Wave at the tree. Your hands are the controller.</p>
+        <p id="inapp" hidden>
+          The camera may not work inside this app.<br />Open this page in Chrome or Safari.
+          <button id="copy-link">Copy link</button>
+        </p>
+        <button id="go" disabled>Loading…</button>
+        <p class="privacy">🔒 Your camera never leaves your device.</p>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
