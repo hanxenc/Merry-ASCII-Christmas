@@ -1,4 +1,4 @@
-import { FilesetResolver, GestureRecognizer, type NormalizedLandmark } from '@mediapipe/tasks-vision';
+import { FilesetResolver, GestureRecognizer, type Landmark, type NormalizedLandmark } from '@mediapipe/tasks-vision';
 import type { HandFrame } from './gestures';
 
 const BASE = import.meta.env.BASE_URL;
@@ -19,6 +19,7 @@ export class Hands {
   private ctx: CanvasRenderingContext2D;
   private lastVideoTime = -1;
   private hands: NormalizedLandmark[][] = [];
+  private world: Landmark[][] = [];
   private categories: string[] = [];
 
   constructor(private recognizer: GestureRecognizer, private video: HTMLVideoElement, private canvas: HTMLCanvasElement) {
@@ -32,12 +33,14 @@ export class Hands {
       this.lastVideoTime = video.currentTime;
       const res = this.recognizer.recognizeForVideo(video, now);
       this.hands = res.landmarks;
+      this.world = res.worldLandmarks;
       this.categories = res.gestures.map((g) => g[0]?.categoryName ?? 'None');
     }
     this.draw();
     if (!this.hands.length) return null;
     return {
       landmarks: this.hands[0].map((p) => ({ x: 1 - p.x, y: p.y })),
+      world: this.world[0],
       category: this.categories[0],
       time: now,
     };

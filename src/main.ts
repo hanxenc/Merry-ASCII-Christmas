@@ -66,7 +66,8 @@ const hintEls = new Map<GestureName, HTMLLIElement>();
 const hintTimers = new Map<GestureName, number>();
 for (const name of Object.keys(GESTURE_ACTIONS) as GestureName[]) {
   const li = document.createElement('li');
-  li.innerHTML = `<span class="icon">${GESTURE_HINTS[name].icon}</span>${GESTURE_HINTS[name].label}<br>→ ${GESTURE_ACTIONS[name]}`;
+  const { icon, label, flip } = GESTURE_HINTS[name];
+  li.innerHTML = `<span class="icon${flip ? ' flip' : ''}">${icon}</span>${label}<br>→ ${GESTURE_ACTIONS[name]}`;
   $('hints').append(li);
   hintEls.set(name, li);
 }
@@ -83,6 +84,7 @@ if (import.meta.env.DEV) Object.assign(window, { fire: (name: GestureName, value
 
 // --- Main loop ---
 const detector = new GestureDetector();
+const debugEl = new URLSearchParams(location.search).has('debug') ? $('debug') : null;
 let hands: Hands | null = null;
 let recorder: Recorder | null = null;
 let last = performance.now();
@@ -94,6 +96,7 @@ function tick(now: number) {
 
   if (hands) {
     for (const e of detector.update(hands.step(now))) fire(e);
+    if (debugEl) debugEl.textContent = detector.debug;
     watchFps(dt);
   }
 

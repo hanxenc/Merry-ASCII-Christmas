@@ -11,16 +11,19 @@ function hand(x: number, y: number, pinch = 1, category = 'None', time = 0): Han
   return { landmarks: lm, category, time };
 }
 
-/** Fingertips pointing down under the knuckles; k = 0 thumb on the index tip, k = 1 thumb on the middle tip. */
-function sprinkle(time: number, k: number, category = 'None'): HandFrame {
+/**
+ * Thumb, index and middle tips bunched (3D, metres); k = 0 thumb on the index tip, k = 1 thumb on the middle tip.
+ * turn rotates the hand about the vertical axis, which would squash 2D distances but not 3D ones.
+ */
+function sprinkle(time: number, k: number, category = 'None', turn = 0): HandFrame {
   const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5 }));
-  lm[0] = { x: 0.5, y: 0.4 };
-  lm[5] = { x: 0.48, y: 0.5 };
-  lm[9] = { x: 0.5, y: 0.5 };
   lm[8] = { x: 0.49, y: 0.58 };
-  lm[12] = { x: 0.52, y: 0.58 };
-  lm[4] = { x: 0.49 + k * 0.03, y: 0.58 };
-  return { landmarks: lm, category, time };
+  const world = Array.from({ length: 21 }, () => ({ x: 0.1, y: 0.1, z: 0.1 }));
+  const place = (x: number, y: number) => ({ x: x * Math.cos(turn), y, z: -x * Math.sin(turn) });
+  world[4] = place(k * 0.02, 0.005);
+  world[8] = place(0, 0);
+  world[12] = place(0.02, 0);
+  return { landmarks: lm, world, category, time };
 }
 
 function run(frames: HandFrame[]): GestureName[] {
@@ -65,7 +68,7 @@ describe('GestureDetector', () => {
     expect(run(frames)).not.toContain('openPalm');
   });
 
-  it('fires sprinkle while the thumb rubs across bunched, downward fingertips', () => {
+  it('fires sprinkle while the thumb rubs across bunched fingertips', () => {
     const frames = [0, 1, 0, 1, 0].map((k, i) => sprinkle(i * 80, k));
     const d = new GestureDetector();
     const events = frames.flatMap((f) => d.update(f));
@@ -73,16 +76,20 @@ describe('GestureDetector', () => {
     expect(events[0].value).toBeCloseTo(0.49, 2);
   });
 
-  it('does not sprinkle while the bunched hand is still', () => {
-    expect(run([0, 80, 160, 240, 320].map((t) => sprinkle(t, 0, 'Closed_Fist')))).toEqual([]);
+  it('sprinkles the same with the hand turned side-on (palm down, fingers sideways)', () => {
+    expect(run([0, 1, 0, 1, 0].map((k, i) => sprinkle(i * 80, k, 'None', 1.4)))).toEqual(['sprinkle', 'sprinkle']);
   });
 
-  it('does not treat the sprinkle pose as a fist', () => {
-    expect(run([0, 1, 0, 1, 0, 1].map((k, i) => sprinkle(i * 80, k, 'Closed_Fist')))).not.toContain('fist');
+  it('a still bunched hand does not sprinkle, but still counts as a fist', () => {
+    expect(run([0, 80, 160, 240, 320].map((t) => sprinkle(t, 0, 'Closed_Fist')))).toEqual(['fist']);
   });
 
-  it('does not sprinkle with fingertips pinched upward', () => {
-    expect(run([0, 80, 160].map((t) => at(t, 0.5, 0.5, 0.1)))).not.toContain('sprinkle');
+  it('does not count rubbing as a fist', () => {
+    expect(run([0, 1, 0, 1, 0, 1, 0, 1].map((k, i) => sprinkle(i * 80, k, 'Closed_Fist')))).not.toContain('fist');
+  });
+
+  it('ignores tiny wobbles of the bunched fingers', () => {
+    expect(run([0, 0.1, 0, 0.1, 0, 0.1].map((k, i) => sprinkle(i * 80, k)))).toEqual([]);
   });
 
   it('resets when the hand leaves the frame', () => {

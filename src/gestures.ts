@@ -9,18 +9,21 @@ export const GESTURE_ACTIONS: Record<GestureName, ActionName> = {
   sprinkle: 'snow',
 };
 
-export const GESTURE_HINTS: Record<GestureName, { icon: string; label: string }> = {
+export const GESTURE_HINTS: Record<GestureName, { icon: string; label: string; flip?: boolean }> = {
   swipe: { icon: '👋', label: 'Swipe' },
   openPalm: { icon: '🖐️', label: 'Open palm' },
   fist: { icon: '✊', label: 'Fist' },
-  sprinkle: { icon: '🤌', label: 'Sprinkle' },
+  sprinkle: { icon: '🤌', label: 'Sprinkle', flip: true },
 };
 
 export interface Point { x: number; y: number }
+export interface Point3 { x: number; y: number; z: number }
 
 export interface HandFrame {
   /** 21 MediaPipe landmarks, mirrored so x grows to the viewer's right. */
   landmarks: Point[];
+  /** The same 21 points in metres, in 3D, so distances don't depend on how the hand is turned. */
+  world?: Point3[];
   /** MediaPipe canned gesture, e.g. 'Open_Palm', 'Closed_Fist', 'None'. */
   category: string;
   /** Milliseconds. */
@@ -32,19 +35,22 @@ export interface HandFrame {
  */
 export interface GestureEvent { name: GestureName; value: number }
 
-const WRIST = 0, THUMB_TIP = 4, INDEX_BASE = 5, INDEX_TIP = 8, MIDDLE_BASE = 9, MIDDLE_TIP = 12;
+const WRIST = 0, THUMB_TIP = 4, INDEX_TIP = 8, MIDDLE_TIP = 12;
 const HOLD_MS = 250;
 const TRAIL_MS = 150;
 const SWIPE_SPEED = 1.2;
 const STILL_SPEED = 0.5;
 const SWIPE_COOLDOWN_MS = 400;
-const RUB_SWING = 0.12;
+const BUNCH_M = 0.045;
+const RUB_SWING_M = 0.006;
 const RUB_WINDOW_MS = 800;
 const RUB_REVERSALS = 2;
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist3 = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export class GestureDetector {
+  /** One-line readout of the sprinkle signals, shown with ?debug. */
+  debug = '';
   private shape = '';
   private shapeSince = 0;
   private shapeFired = false;
@@ -59,27 +65,17 @@ export class GestureDetector {
       this.shape = '';
       this.trail = [];
       this.rubDir = 0;
+      this.debug = 'no hand';
       return [];
     }
     const { landmarks: lm, time } = frame;
-    const events: GestureEvent[] = [];
-    const palm = dist(lm[WRIST], lm[MIDDLE_BASE]);
 
-    // Sprinkle: thumb, index and middle tips bunched and pointing down, thumb rubbing back and forth across them.
-    const sprinklePose =
-      dist(lm[THUMB_TIP], lm[INDEX_TIP]) < 0.6 * palm &&
-      dist(lm[THUMB_TIP], lm[MIDDLE_TIP]) < 0.7 * palm &&
-      lm[INDEX_TIP].y > lm[INDEX_BASE].y &&
-      lm[MIDDLE_TIP].y > lm[MIDDLE_BASE].y;
-    if (sprinklePose) {
-      if (this.trackRub((dist(lm[THUMB_TIP], lm[INDEX_TIP]) - dist(lm[THUMB_TIP], lm[MIDDLE_TIP])) / palm, time)) {
-        events.push({ name: 'sprinkle', value: lm[INDEX_TIP].x });
-      }
-      this.shape = '';
-      return events;
+    if (this.sprinkling(frame)) {
+      this.shapeSince = time;
+      return [{ name: 'sprinkle', value: lm[INDEX_TIP].x }];
     }
-    this.rubDir = 0;
 
+    const events: GestureEvent[] = [];
     this.trail.push({ x: lm[WRIST].x, t: time });
     while (this.trail.length > 1 && time - this.trail[0].t > TRAIL_MS) this.trail.shift();
     const first = this.trail[0];
@@ -109,20 +105,34 @@ export class GestureDetector {
     return events;
   }
 
-  /** Counts direction changes of the rub signal; true while it keeps swinging. */
-  private trackRub(s: number, time: number): boolean {
-    if (this.rubDir === 0) {
-      this.rubDir = 1;
-      this.rubPeak = s;
-      this.rubTimes = [];
-    } else if ((s - this.rubPeak) * this.rubDir > 0) {
-      this.rubPeak = s;
-    } else if (Math.abs(s - this.rubPeak) > RUB_SWING) {
-      this.rubDir = -this.rubDir;
-      this.rubPeak = s;
-      this.rubTimes.push(time);
+  /**
+   * Sprinkle: thumb, index and middle tips bunched, thumb rubbing back and forth across them.
+   * Any hand orientation works. Each rub also restarts the shape hold, so rubbing never counts as a still fist.
+   */
+  private sprinkling(frame: HandFrame): boolean {
+    const w = frame.world;
+    const toIndex = w ? dist3(w[THUMB_TIP], w[INDEX_TIP]) : Infinity;
+    const toMiddle = w ? dist3(w[THUMB_TIP], w[MIDDLE_TIP]) : Infinity;
+    const bunched = toIndex < BUNCH_M && toMiddle < BUNCH_M;
+    if (!bunched) this.rubDir = 0;
+    else {
+      const s = toIndex - toMiddle;
+      if (this.rubDir === 0) {
+        this.rubDir = 1;
+        this.rubPeak = s;
+        this.rubTimes = [];
+      } else if ((s - this.rubPeak) * this.rubDir > 0) {
+        this.rubPeak = s;
+      } else if (Math.abs(s - this.rubPeak) > RUB_SWING_M) {
+        this.rubDir = -this.rubDir;
+        this.rubPeak = s;
+        this.rubTimes.push(frame.time);
+        this.shapeSince = frame.time;
+      }
     }
-    this.rubTimes = this.rubTimes.filter((t) => time - t < RUB_WINDOW_MS);
-    return this.rubTimes.length >= RUB_REVERSALS;
+    this.rubTimes = this.rubTimes.filter((t) => frame.time - t < RUB_WINDOW_MS);
+    const cm = (m: number) => (m * 100).toFixed(1);
+    this.debug = `thumb→index ${cm(toIndex)}cm · thumb→middle ${cm(toMiddle)}cm · bunched ${bunched ? 'yes' : 'no'} · rubs ${this.rubTimes.length}`;
+    return bunched && this.rubTimes.length >= RUB_REVERSALS;
   }
 }
