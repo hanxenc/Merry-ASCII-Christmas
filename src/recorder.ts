@@ -36,7 +36,7 @@ export class Recorder {
     rec.onstop = () => {
       const type = rec.mimeType || 'video/webm';
       const ext = type.includes('mp4') ? 'mp4' : 'webm';
-      onDone(new File(chunks, `ascii-tree.${ext}`, { type }));
+      onDone(new File(chunks, `merry-ascii-christmas.${ext}`, { type }));
     };
     rec.start(250);
     this.rec = rec;
@@ -53,7 +53,7 @@ export class Recorder {
 export async function saveOrShare(file: File) {
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'ASCII Hands' });
+      await navigator.share({ files: [file], title: 'Merry ASCII Christmas' });
       return;
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
