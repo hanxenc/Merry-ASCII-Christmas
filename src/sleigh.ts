@@ -93,21 +93,22 @@ export function createSleigh() {
   const { ball, links } = ballAndChain();
   object.add(s, ball, ...links, ...team.map((r) => r.deer));
   const onCircle = (a: number, y: number) => new THREE.Vector3(RADIUS * Math.cos(a), y, RADIUS * Math.sin(a));
-  const place = (o: THREE.Object3D, a: number) => {
+  const place = (o: THREE.Object3D, a: number, size: number) => {
     o.position.copy(onCircle(a, 0));
     o.rotation.y = -a - Math.PI / 2;
-    o.scale.setScalar(SCALE);
+    o.scale.setScalar(SCALE * size);
   };
   return {
     object,
     /**
      * angle: where the sled is round the tree, in radians. pace: 0 still to 1 full gallop.
      * gait: the legs' place in their stride, in radians. chained: an iron ball in place of the sled.
+     * size: 1 is full size, smaller while popping into view.
      */
-    update(angle: number, pace: number, gait: number, chained: boolean) {
+    update(angle: number, pace: number, gait: number, chained: boolean, size: number) {
       s.visible = !chained;
       ball.visible = chained;
-      place(s, angle);
+      place(s, angle, size);
       ball.position.copy(onCircle(angle, 0.35 * SCALE));
       const firstDeer = angle + (1.37 * SCALE) / RADIUS;
       const hitch = onCircle(firstDeer - (0.42 * SCALE) / RADIUS, 0.6 * SCALE);
@@ -120,7 +121,7 @@ export function createSleigh() {
       });
       team.forEach((r, i) => {
         const a = firstDeer + (i * 1.08 * SCALE) / RADIUS;
-        place(r.deer, a);
+        place(r.deer, a, size);
         const stride = gait + i * 0.8;
         const swing = Math.sin(stride) * 0.6 * pace;
         r.legs.forEach((hip, j) => (hip.rotation.z = j === 0 || j === 3 ? swing : -swing));

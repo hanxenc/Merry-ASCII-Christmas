@@ -97,6 +97,11 @@ export class Sound {
     this.noise.triggerAttackRelease(0.35, now);
   }
 
+  chime() {
+    const now = this.startOnce('sparkle', 0.3);
+    if (now !== null) ['C6', 'E6', 'G6', 'C7', 'E7'].forEach((n, i) => this.sparkle.triggerAttackRelease(n, '16n', now + i * 0.05));
+  }
+
   clank() {
     const now = this.startOnce('clank', 0.3);
     if (now === null) return;

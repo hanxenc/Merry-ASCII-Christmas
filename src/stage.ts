@@ -10,6 +10,10 @@ export interface StageObject {
 
 const SNOW_PER_SEC = 90;
 const SLEIGH_SPEED = 0.9;
+// Where a summoned team appears: the sled on the right, reindeer heading round to the front.
+const SUMMON_ANGLE = -0.5;
+const APPEAR_S = 0.6;
+const LEAVE_S = 4;
 // The legs' turn through their stride per second at a full gallop.
 const GALLOP = ((RADIUS * SLEIGH_SPEED) / STRIDE) * Math.PI * 2;
 const HIDDEN_Y = -50;
@@ -26,8 +30,9 @@ export class Stage {
   private ground: THREE.Points;
   private groundRadius: Float32Array;
   private sleigh: ReturnType<typeof createSleigh> | null = null;
-  // Starts behind the tree, so the first sleigh comes out from behind it.
-  private sleighAngle = -Math.PI / 2 - 0.7;
+  private sleighAngle = 0;
+  private appear = 0;
+  private leaving: number | null = null;
   private sleighVel = 0;
   private strain = 0;
   private gait = 0;
@@ -67,19 +72,29 @@ export class Stage {
     else this.emitters.push({ x: wx, left: 0.25, budget: 0 });
   }
 
-  /**
-   * Brings in the reindeer and sled (only ever one) and keeps them running round the tree; they coast to a stop.
-   * Chained to the ball, they gallop on the spot instead.
-   */
+  /** Pops the reindeer and sled into view beside the tree. Only ever one team. */
+  summon() {
+    if (this.sleigh) return;
+    this.sleigh = createSleigh();
+    this.scene.add(this.sleigh.object);
+    Object.assign(this, { sleighAngle: SUMMON_ANGLE, sleighVel: 0, strain: 0, chained: false, appear: 0, leaving: null });
+  }
+
+  /** Keeps the team running round the tree; they coast to a stop. Chained to the ball, they gallop on the spot. */
   walk() {
-    this.ensureSleigh();
+    if (!this.sleigh || this.leaving !== null) return;
     if (this.chained) this.strain = 1;
     else this.sleighVel = SLEIGH_SPEED;
   }
 
+  /** The team gallops, lifts off and flies away out of sight. Not while chained. */
+  flyAway() {
+    if (this.sleigh && !this.chained && this.leaving === null) this.leaving = 0;
+  }
+
   /** Swaps the sled for an iron ball and chain, which stops the reindeer where they are. */
   chain() {
-    this.ensureSleigh();
+    if (!this.sleigh || this.leaving !== null) return;
     this.chained = true;
     this.sleighVel = 0;
   }
@@ -89,10 +104,15 @@ export class Stage {
     this.strain = 0;
   }
 
-  private ensureSleigh() {
-    if (this.sleigh) return;
-    this.sleigh = createSleigh();
-    this.scene.add(this.sleigh.object);
+  private dismissSleigh() {
+    this.sleigh!.object.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+    });
+    this.scene.remove(this.sleigh!.object);
+    this.sleigh = null;
   }
 
   setAspect(aspect: number) {
@@ -105,16 +125,27 @@ export class Stage {
     this.pivot.rotation.y += this.spinVel * dt;
 
     this.item.update(t);
-    if (this.sleigh) {
-      this.sleighVel *= Math.exp(-0.9 * dt);
-      this.strain *= Math.exp(-2 * dt);
-      this.sleighAngle += this.sleighVel * dt;
-      const pace = Math.max(this.sleighVel / SLEIGH_SPEED, this.strain);
-      this.gait += pace * GALLOP * dt;
-      this.sleigh.update(this.sleighAngle, pace, this.gait, this.chained);
-    }
+    if (this.sleigh) this.updateSleigh(this.sleigh, dt);
     this.updateSnow(dt, t);
     this.updateGround(t);
+  }
+
+  private updateSleigh(sleigh: ReturnType<typeof createSleigh>, dt: number) {
+    this.appear = Math.min(1, this.appear + dt / APPEAR_S);
+    if (this.leaving === null) this.sleighVel *= Math.exp(-0.9 * dt);
+    else {
+      this.leaving += dt;
+      if (this.leaving > LEAVE_S) return this.dismissSleigh();
+      this.sleighVel = SLEIGH_SPEED * 1.6;
+      sleigh.object.position.y = Math.max(0, this.leaving - 0.6) ** 2 * 1.5;
+    }
+    this.strain *= Math.exp(-2 * dt);
+    this.sleighAngle += this.sleighVel * dt;
+    const pace = Math.min(1, Math.max(this.sleighVel / SLEIGH_SPEED, this.strain));
+    this.gait += pace * GALLOP * dt;
+    // A quick overshoot as the team pops into view.
+    const size = 1 + 0.25 * Math.sin(Math.PI * this.appear) - (1 - this.appear) ** 2;
+    sleigh.update(this.sleighAngle, pace, this.gait, this.chained, size);
   }
 
   private updateSnow(dt: number, t: number) {

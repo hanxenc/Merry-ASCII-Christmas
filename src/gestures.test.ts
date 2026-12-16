@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GestureDetector, type GestureName, type HandFrame } from './gestures';
+import { AntlersDetector, GestureDetector, type GestureName, type HandFrame } from './gestures';
 
 /** Index tip on screen at (x, y). pointing: index straight with the middle finger curled (3D, metres). */
 function finger(time: number, x: number, y: number, pointing = true): HandFrame {
@@ -31,6 +31,8 @@ function sprinkle(time: number, k: number, turn = 0): HandFrame {
   world[8] = place(0, 0);
   world[12] = place(0.02, 0);
   world[16] = world[20] = { x: 0.1, y: 0.3, z: 0.1 };
+  world[0] = { x: 0.05, y: -0.08, z: 0 };
+  world[9] = { x: 0.05, y: 0.01, z: 0 };
   return { landmarks: lm, world, time };
 }
 
@@ -134,6 +136,15 @@ describe('GestureDetector', () => {
     expect(run([...walk, ...looksLikePointing])).not.toContain('twirl');
   });
 
+  it('does not walk when the thumb rubs the index and middle tips (a sprinkle)', () => {
+    const frames = [1, 0, -1, 0, 1, 0, -1].map((k, i) => {
+      const f = legs(i * 80, k);
+      f.world![4] = { x: 0, y: -0.16, z: 0 };
+      return f;
+    });
+    expect(run(frames)).not.toContain('walk');
+  });
+
   it('does not walk while the legs stand still', () => {
     expect(run([0, 80, 160, 240, 320].map((t) => legs(t, 0.5)))).toEqual([]);
   });
@@ -143,11 +154,17 @@ describe('GestureDetector', () => {
   });
 
   it('clenches once when an open palm closes into a fist', () => {
-    expect(run([shape(0, OPEN), shape(80, OPEN), shape(160, FIST), shape(240, FIST)])).toEqual(['clench']);
+    const frames = [OPEN, OPEN, OPEN, FIST, FIST, FIST].map((r, i) => shape(i * 80, r));
+    expect(run(frames)).toEqual(['clench']);
   });
 
   it('releases once when a fist opens into a palm', () => {
-    expect(run([shape(0, FIST), shape(80, FIST), shape(160, OPEN), shape(240, OPEN)])).toEqual(['release']);
+    const frames = [FIST, FIST, FIST, OPEN, OPEN, OPEN].map((r, i) => shape(i * 80, r));
+    expect(run(frames)).toEqual(['release']);
+  });
+
+  it('does not clench when the hand only curls for a moment, as when leaving the picture', () => {
+    expect(run([OPEN, OPEN, OPEN, FIST].map((r, i) => shape(i * 80, r)))).toEqual([]);
   });
 
   it('does not count a slow change, over a second apart, as a clench', () => {
@@ -156,6 +173,55 @@ describe('GestureDetector', () => {
 
   it('does not count a pinch from an open palm as a fist', () => {
     expect(run([shape(0, OPEN), shape(80, 1.3, 1.3, FIST, FIST), shape(160, 1.3, 1.3, FIST, FIST)])).toEqual([]);
+  });
+
+  /** An open palm whose wrist and fingertip move together by (dx, dy) of the screen per frame, starting at x. */
+  const sweep = (x: number, dx: number, dy = 0, reach = [OPEN, OPEN, OPEN, OPEN]) =>
+    reach.map((r, i) => {
+      const f = shape(i * 33, r);
+      f.landmarks[0] = f.landmarks[12] = { x: x + i * dx, y: 0.5 + i * dy };
+      return f;
+    });
+
+  it('swipes with a flick: the wrist stays put on the right while the fingers swing out and up', () => {
+    const frames = [0, 1, 2, 3].map((i) => {
+      const f = shape(i * 33, OPEN);
+      f.landmarks[0] = { x: 0.82, y: 0.7 };
+      f.landmarks[12] = { x: 0.55 + i * 0.06, y: 0.5 - i * 0.05 };
+      return f;
+    });
+    expect(run(frames)).toEqual(['swipe']);
+  });
+
+  it('swipes with an open palm shooed outward, away from the middle', () => {
+    expect(run(sweep(0.55, 0.08))).toEqual(['swipe']);
+    expect(run(sweep(0.45, -0.08))).toEqual(['swipe']);
+  });
+
+  it('does not swipe towards the middle', () => {
+    expect(run(sweep(0.75, -0.08))).toEqual([]);
+  });
+
+  it('swipes when the fingertip swings outward and steeply up', () => {
+    expect(run(sweep(0.55, 0.04, -0.08))).toEqual(['swipe']);
+  });
+
+  it('does not swipe when the hand is dropping as it moves out', () => {
+    expect(run(sweep(0.55, 0.06, 0.1))).toEqual([]);
+    expect(run(sweep(0.45, -0.07, 0.05))).toEqual([]);
+  });
+
+  it('still swipes when the palm blurs into a half-closed shape mid-swipe', () => {
+    expect(run(sweep(0.55, 0.05, 0, [OPEN, 1.3, 1.3, 1.3]))).toEqual(['swipe']);
+  });
+
+  it('does not swipe with a fast fist', () => {
+    expect(run(sweep(0.55, 0.08, 0, [FIST, FIST, FIST, FIST]))).toEqual([]);
+  });
+
+  it('does not sprinkle when a twirling hand looks for a moment like rubbing fingertips', () => {
+    const rubbing = [0, 1, 0, 1, 0].map((k, i) => sprinkle(450 + i * 80, k));
+    expect(run([...loop(1), ...rubbing])).not.toContain('sprinkle');
   });
 
   it('a still bunched hand does not sprinkle', () => {
@@ -171,5 +237,51 @@ describe('GestureDetector', () => {
     [0, 1, 0].forEach((k, i) => d.update(sprinkle(i * 80, k)));
     d.update(null);
     expect(d.update(sprinkle(300, 1))).toEqual([]);
+  });
+});
+
+describe('AntlersDetector', () => {
+  /** A hand at x on screen, one hand-size (0.1) from wrist to knuckle; fingers up (tip above wrist) or down. */
+  const hand = (x: number, { reach = OPEN, up = true, y = 0.5 } = {}) => {
+    const f = shape(0, reach);
+    f.landmarks = Array.from({ length: 21 }, () => ({ x, y }));
+    f.landmarks[0] = { x, y: y + 0.1 };
+    f.landmarks[12] = { x, y: up ? y - 0.1 : y + 0.25 };
+    return f;
+  };
+  const antlers = () => [hand(0.35), hand(0.65)];
+  const hold = (d: AntlersDetector, frames: HandFrame[][], start = 0) =>
+    frames.map((hands, i) => d.update(hands, start + i * 100));
+
+  it('summons once both open hands are held up like antlers for half a second', () => {
+    const d = new AntlersDetector();
+    expect(hold(d, Array(8).fill(antlers()))).toEqual([false, false, false, false, false, true, false, false]);
+  });
+
+  it('does not summon with fists up', () => {
+    expect(hold(new AntlersDetector(), Array(8).fill([hand(0.35, { reach: FIST }), hand(0.65, { reach: FIST })]))).not.toContain(true);
+  });
+
+  it('does not summon with open hands hanging down', () => {
+    expect(hold(new AntlersDetector(), Array(8).fill([hand(0.35, { up: false }), hand(0.65, { up: false })]))).not.toContain(true);
+  });
+
+  it('does not summon with one hand up high and the other low', () => {
+    expect(hold(new AntlersDetector(), Array(8).fill([hand(0.35), hand(0.65, { y: 0.8 })]))).not.toContain(true);
+  });
+
+  it('a one-frame tracking flicker does not restart the hold', () => {
+    const frames = [antlers(), antlers(), antlers(), [hand(0.35)], antlers(), antlers(), antlers()];
+    expect(hold(new AntlersDetector(), frames)).toContain(true);
+  });
+
+  it('summons again only after the hands come down', () => {
+    const d = new AntlersDetector();
+    expect(hold(d, Array(16).fill(antlers())).filter(Boolean)).toHaveLength(1);
+    expect(hold(d, [[], [], [], ...Array(7).fill(antlers())], 1600).filter(Boolean)).toHaveLength(1);
+  });
+
+  it('needs two hands', () => {
+    expect(hold(new AntlersDetector(), Array(8).fill([hand(0.5)]))).not.toContain(true);
   });
 });

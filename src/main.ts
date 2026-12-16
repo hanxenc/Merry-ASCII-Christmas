@@ -6,7 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createAsciiPass } from './ascii';
 import { Stage } from './stage';
 import { createTree } from './tree';
-import { GESTURE_ACTIONS, GESTURE_HINTS, GestureDetector, type ActionName, type GestureEvent, type GestureName } from './gestures';
+import { GESTURE_ACTIONS, GESTURE_HINTS, GestureTracker, type ActionName, type GestureEvent, type GestureName } from './gestures';
 import { Hands, loadRecognizer } from './hands';
 import { Sound } from './sound';
 import { Recorder, saveOrShare } from './recorder';
@@ -29,7 +29,7 @@ composer.addPass(ascii);
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.3, 0.35));
 composer.addPass(new OutputPass());
 
-// Slow devices step down: first fewer pixels, then bigger character cells.
+// Slow devices step down: first fewer pixels, then bigger character cells. They step back up once it runs smoothly.
 const QUALITY = [
   { ratio: Math.min(devicePixelRatio, 2), cellsAcross: 120 },
   { ratio: 1, cellsAcross: 120 },
@@ -58,7 +58,9 @@ let sound: Sound | null = null;
 const ACTIONS: Record<ActionName, (value: number) => void> = {
   spin: (v) => { stage.spin(v); sound?.whoosh(v); },
   snow: (x) => { stage.snowAt(x); sound?.tinkle(); },
+  summon: () => { stage.summon(); sound?.chime(); },
   sleigh: () => { stage.walk(); sound?.tinkle(); },
+  fly: () => { stage.flyAway(); sound?.whoosh(1); },
   chain: () => { stage.chain(); sound?.clank(); },
   unchain: () => { stage.unchain(); sound?.tinkle(); },
 };
@@ -68,7 +70,8 @@ const hintTimers = new Map<GestureName, number>();
 for (const name of Object.keys(GESTURE_ACTIONS) as GestureName[]) {
   const li = document.createElement('li');
   const { icon, label, flip } = GESTURE_HINTS[name];
-  li.innerHTML = `<span class="icon${flip ? ' flip' : ''}">${icon}</span>${label}<br>→ ${GESTURE_ACTIONS[name]}`;
+  li.innerHTML = `<span class="icon${flip ? ' flip' : ''}">${icon}</span>${label}`;
+  li.title = `${label} → ${GESTURE_ACTIONS[name]}`;
   $('hints').append(li);
   hintEls.set(name, li);
 }
@@ -84,7 +87,7 @@ function fire(e: GestureEvent) {
 if (import.meta.env.DEV) Object.assign(window, { fire: (name: GestureName, value = 1) => fire({ name, value }) });
 
 // --- Main loop ---
-const detectors = new Map<string, GestureDetector>();
+const tracker = new GestureTracker();
 const debugEl = new URLSearchParams(location.search).has('debug') ? $('debug') : null;
 let hands: Hands | null = null;
 let recorder: Recorder | null = null;
@@ -96,13 +99,8 @@ function tick(now: number) {
   last = now;
 
   if (hands) {
-    const frames = hands.step(now);
-    for (const key of new Set([...detectors.keys(), ...frames.keys()])) {
-      let detector = detectors.get(key);
-      if (!detector) detectors.set(key, (detector = new GestureDetector()));
-      for (const e of detector.update(frames.get(key) ?? null)) fire(e);
-    }
-    if (debugEl) debugEl.textContent = [...detectors].map(([key, d]) => `${key}: ${d.debug}`).join('\n');
+    for (const e of tracker.update(hands.step(now), now)) fire(e);
+    if (debugEl) debugEl.textContent = tracker.debug;
     watchFps(dt);
   }
 
@@ -113,14 +111,32 @@ function tick(now: number) {
 }
 requestAnimationFrame(tick);
 
+const SLOW_FPS = 24;
+const SMOOTH_FPS = 40;
+let smoothFor = 0;
+// Seconds of smooth running before trying a sharper level. Doubles at each step down, so it doesn't flicker.
+let upWait = 5;
+
 function watchFps(dt: number) {
   fpsFrames++;
   fpsTime += dt;
-  if (fpsTime < 3) return;
-  if (fpsFrames / fpsTime < 28 && quality < QUALITY.length - 1) {
-    quality++;
-    resize();
-  }
+  if (fpsTime < 4) return;
+  const fps = fpsFrames / fpsTime;
+  if (fps < SLOW_FPS) {
+    smoothFor = 0;
+    if (quality < QUALITY.length - 1) {
+      quality++;
+      upWait = Math.min(upWait * 2, 120);
+      resize();
+    }
+  } else if (fps >= SMOOTH_FPS) {
+    smoothFor += fpsTime;
+    if (quality > 0 && smoothFor >= upWait) {
+      quality--;
+      smoothFor = 0;
+      resize();
+    }
+  } else smoothFor = 0;
   fpsFrames = 0;
   fpsTime = 0;
 }

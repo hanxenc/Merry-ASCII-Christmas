@@ -20,34 +20,27 @@ export class Hands {
   private lastVideoTime = -1;
   private hands: NormalizedLandmark[][] = [];
   private world: Landmark[][] = [];
-  private sides: string[] = [];
 
   constructor(private recognizer: GestureRecognizer, private video: HTMLVideoElement, private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  /** Hands in view, keyed by side ('Left' / 'Right') so each keeps its own gesture state across frames. */
-  step(now: number): Map<string, HandFrame> {
-    const frames = new Map<string, HandFrame>();
+  /** Hands in view. */
+  step(now: number): HandFrame[] {
     const { video } = this;
-    if (video.readyState < 2) return frames;
+    if (video.readyState < 2) return [];
     if (video.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = video.currentTime;
       const res = this.recognizer.recognizeForVideo(video, now);
       this.hands = res.landmarks;
       this.world = res.worldLandmarks;
-      this.sides = res.handedness.map((h) => h[0]?.categoryName ?? 'Hand');
     }
     this.draw();
-    this.hands.forEach((hand, i) => {
-      const key = frames.has(this.sides[i]) ? `${this.sides[i]}${i}` : this.sides[i];
-      frames.set(key, {
-        landmarks: hand.map((p) => ({ x: 1 - p.x, y: p.y })),
-        world: this.world[i],
-        time: now,
-      });
-    });
-    return frames;
+    return this.hands.map((hand, i) => ({
+      landmarks: hand.map((p) => ({ x: 1 - p.x, y: p.y })),
+      world: this.world[i],
+      time: now,
+    }));
   }
 
   private draw() {
