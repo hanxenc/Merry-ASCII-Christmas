@@ -1,4 +1,4 @@
-const MAX_MS = 15000;
+const MAX_MS = 60000;
 const WIDTH = 720;
 
 /** Records the camera panel stacked over the scene panel, with sound, as one portrait video. */

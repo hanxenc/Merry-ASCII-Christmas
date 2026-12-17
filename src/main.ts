@@ -19,6 +19,7 @@ const goBtn = $<HTMLButtonElement>('go');
 const muteBtn = $<HTMLButtonElement>('mute');
 const recBtn = $<HTMLButtonElement>('record');
 const micBtn = $<HTMLButtonElement>('mic');
+micBtn.hidden = !import.meta.env.DEV;
 
 // --- Scene and ASCII rendering ---
 const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: false });
