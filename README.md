@@ -25,12 +25,13 @@ The panel on the left lights up whenever a gesture is recognised.
 - Use good light, sit about an arm's length from the camera, and keep your whole hand in the picture.
 - Do one gesture at a time, and hold poses steadily: fast moves blur on a webcam.
 - **● Rec** saves a clip of up to 15 seconds, with sound: your camera view above the tree, ready to post. On a phone you can share it straight away.
+- Turn on **🎤** before recording to add your voice to the clip. The mic is only used while a clip is recording.
 - If the tree turns blocky, your device is busy. The picture gets simpler to keep things smooth, and turns sharp again once your device catches up. Closing other apps and tabs helps.
 - Inside some apps' built-in browsers the camera doesn't work. Open the link in Chrome or Safari.
 
 ## Privacy
 
-Everything runs in your browser. Your camera picture is never uploaded or stored anywhere, and recorded clips are saved only to your own device.
+Everything runs in your browser. Your camera picture and voice are never uploaded or stored anywhere, and recorded clips are saved only to your own device.
 
 ## Run it yourself
 

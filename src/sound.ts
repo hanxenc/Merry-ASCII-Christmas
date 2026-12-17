@@ -19,6 +19,7 @@ const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 export class Sound {
   readonly stream: MediaStream;
+  private dest: MediaStreamAudioDestinationNode;
   private sparkle: Tone.PolySynth;
   private noise: Tone.NoiseSynth;
   private sweep: Tone.Filter;
@@ -70,9 +71,16 @@ export class Sound {
     transport.bpm.value = 112;
     transport.start('+0.1');
 
-    const dest = Tone.getContext().createMediaStreamDestination();
-    Tone.getDestination().connect(dest);
-    this.stream = dest.stream;
+    this.dest = Tone.getContext().createMediaStreamDestination();
+    Tone.getDestination().connect(this.dest);
+    this.stream = this.dest.stream;
+  }
+
+  /** Mixes a microphone into recordings only, never the speakers. Returns a function that takes it out again. */
+  addVoice(mic: MediaStream): () => void {
+    const source = Tone.getContext().createMediaStreamSource(mic);
+    source.connect(this.dest);
+    return () => source.disconnect();
   }
 
   get muted() { return Tone.getDestination().mute; }

@@ -18,6 +18,7 @@ const camMsg = $('cam-msg');
 const goBtn = $<HTMLButtonElement>('go');
 const muteBtn = $<HTMLButtonElement>('mute');
 const recBtn = $<HTMLButtonElement>('record');
+const micBtn = $<HTMLButtonElement>('mic');
 
 // --- Scene and ASCII rendering ---
 const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: false });
@@ -158,7 +159,7 @@ goBtn.onclick = async () => {
   $('start').hidden = true;
   // Sound must not hold up the camera: some browsers never finish starting audio.
   Sound.start().then((s) => (sound = s), console.error);
-  recorder = new Recorder(camCanvas, stageCanvas, () => sound?.stream ?? null);
+  recorder = new Recorder(camCanvas, stageCanvas, () => sound?.stream ?? voice);
   camMsg.textContent = 'Starting camera…';
   try {
     const video = document.createElement('video');
@@ -184,12 +185,37 @@ muteBtn.onclick = () => {
   muteBtn.textContent = sound.muted ? '🔇' : '🔊';
 };
 
-recBtn.onclick = () => {
+let micOn = false;
+let voice: MediaStream | null = null;
+const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+
+// Asks for the microphone when switched on, but only opens it while a clip is recording.
+micBtn.onclick = async () => {
+  if (!micOn) {
+    try {
+      (await openMic()).getTracks().forEach((t) => t.stop());
+    } catch {
+      return;
+    }
+  }
+  micOn = !micOn;
+  micBtn.classList.toggle('on', micOn);
+  micBtn.setAttribute('aria-pressed', String(micOn));
+};
+
+recBtn.onclick = async () => {
   if (!recorder) return;
   if (recorder.recording) return recorder.stop();
+  recBtn.disabled = true;
+  voice = micOn ? await openMic().catch(() => null) : null;
+  const removeVoice = voice && sound ? sound.addVoice(voice) : null;
+  recBtn.disabled = false;
   recBtn.classList.add('on');
   recBtn.textContent = '■ Stop';
   recorder.start((file) => {
+    removeVoice?.();
+    voice?.getTracks().forEach((t) => t.stop());
+    voice = null;
     recBtn.classList.remove('on');
     recBtn.textContent = '● Rec';
     saveOrShare(file);
