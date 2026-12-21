@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { AsciiEffect } from './ascii';
 import { Stage } from './stage';
@@ -32,8 +31,8 @@ let quality = 0;
 const ascii = new AsciiEffect();
 const composer = new EffectComposer(renderer);
 composer.addPass(ascii.pass);
-// The glow stays at full resolution: at lower resolution it breaks into a grid of round blotches.
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.3, 0.35));
+// No glow (bloom): it costs about a quarter of the drawing time, and on the lower quality level it
+// breaks into a grid of round blotches. The characters are drawn thicker and brighter instead.
 composer.addPass(new OutputPass());
 
 function resize() {

@@ -15,7 +15,13 @@ function glyphAtlas(chars: string, size = 64): THREE.Texture {
   g.font = `bold ${size * 0.9}px ui-monospace, Menlo, Consolas, monospace`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  [...chars].forEach((ch, i) => g.fillText(ch, size * (i + 0.5), size * 0.55));
+  // Thickened with an outline: with no glow, thin strokes on black look dim.
+  g.strokeStyle = '#fff';
+  g.lineWidth = size * 0.06;
+  [...chars].forEach((ch, i) => {
+    g.fillText(ch, size * (i + 0.5), size * 0.55);
+    g.strokeText(ch, size * (i + 0.5), size * 0.55);
+  });
   const tex = new THREE.CanvasTexture(canvas);
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
@@ -89,7 +95,7 @@ export class AsciiEffect {
           vec2 local = fract(vUv * cells);
           float mask = texture2D(tGlyphs, vec2((idx + local.x) / glyphCount, local.y)).r;
           vec3 tint = col / max(max(col.r, max(col.g, col.b)), 1e-3);
-          gl_FragColor = vec4(mix(col, tint, 0.55) * mask * (0.7 + lum), 1.0);
+          gl_FragColor = vec4(mix(col, tint, 0.85) * mask * (0.7 + lum) * 1.3, 1.0);
         }`,
     }, 'none');
     // Set after creating the pass: it copies its uniforms, and three.js won't copy a render target's texture.
