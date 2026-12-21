@@ -21,10 +21,10 @@ const recBtn = $<HTMLButtonElement>('record');
 const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: false });
 const stage = new Stage(createTree());
 // Slow devices step down to fewer pixels, and back up once it runs smoothly. Bigger character cells
-// were tried as a further step, but they barely save any work and look chunky.
+// were tried as a further step, but they barely save any work.
 const QUALITY = [
-  { ratio: Math.min(devicePixelRatio, 2), cellsAcross: 120 },
-  { ratio: 1, cellsAcross: 120 },
+  { ratio: Math.min(devicePixelRatio, 2), cellsAcross: 90 },
+  { ratio: 1, cellsAcross: 90 },
 ];
 let quality = 0;
 
