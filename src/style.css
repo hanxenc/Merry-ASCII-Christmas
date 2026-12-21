@@ -52,8 +52,6 @@ canvas { display: block; width: 100%; height: 100%; }
   backdrop-filter: blur(4px);
 }
 #record.on { background: #c0262699; border-color: #ff6b6b; }
-#mic:not(.on) { opacity: 0.45; }
-#mic.on { background: #2e7d3299; border-color: #8fd19e; }
 
 #hints {
   position: absolute; left: 0.6rem; top: 0.6rem;

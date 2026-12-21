@@ -156,7 +156,7 @@ export class Stage {
       for (; e.budget >= 1; e.budget--) {
         const i = this.snowNext;
         this.snowNext = (i + 1) % pos.count;
-        pos.setXYZ(i, e.x + (Math.random() - 0.5) * 4, 8 + Math.random(), -3 + Math.random() * 6);
+        pos.setXYZ(i, e.x + (Math.random() - 0.5) * 1.5, 8 + Math.random(), -3 + Math.random() * 6);
       }
     }
     this.emitters = this.emitters.filter((e) => e.left > 0);
