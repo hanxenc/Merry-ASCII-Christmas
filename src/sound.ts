@@ -29,13 +29,14 @@ export class Sound {
    * suspend it later, so every tap, and coming back to the page, asks again until it plays.
    */
   static start(): Sound {
-    const wake = () => {
-      if (Tone.getContext().state !== 'running') Tone.start().catch(() => {});
-    };
-    wake();
-    document.addEventListener('pointerdown', wake);
-    document.addEventListener('visibilitychange', wake);
+    Sound.wake();
+    document.addEventListener('pointerdown', Sound.wake);
+    document.addEventListener('visibilitychange', Sound.wake);
     return new Sound();
+  }
+
+  static wake() {
+    if (Tone.getContext().state !== 'running') Tone.start().catch(() => {});
   }
 
   get playing() { return Tone.getContext().state === 'running'; }

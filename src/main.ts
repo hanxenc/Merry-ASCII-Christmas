@@ -196,9 +196,11 @@ recBtn.onclick = async () => {
   if (!recorder) return;
   if (recorder.recording) return recorder.stop();
   recBtn.disabled = true;
+  // No echo cancellation: on Android Chrome it switches to phone-call audio, which silences the app's sound.
   voice = await navigator.mediaDevices
-    .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
     .catch(() => null);
+  Sound.wake();
   const removeVoice = voice && sound ? sound.addVoice(voice) : null;
   recBtn.disabled = false;
   recBtn.classList.add('on');

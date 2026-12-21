@@ -28,7 +28,8 @@ export class Recorder {
     const stream = this.canvas.captureStream(30);
     this.audio()?.getAudioTracks().forEach((t) => stream.addTrack(t));
 
-    const mimeType = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+    // Every choice names a sound codec or none: a video-only codec list can record no sound.
+    const mimeType = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm']
       .find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
     const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     const chunks: Blob[] = [];
