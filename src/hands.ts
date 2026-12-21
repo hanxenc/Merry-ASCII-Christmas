@@ -1,13 +1,13 @@
-import { FilesetResolver, GestureRecognizer, type Landmark, type NormalizedLandmark } from '@mediapipe/tasks-vision';
+import { FilesetResolver, HandLandmarker, type Landmark, type NormalizedLandmark } from '@mediapipe/tasks-vision';
 import type { HandFrame } from './gestures';
 
 const BASE = import.meta.env.BASE_URL;
 
-export async function loadRecognizer(): Promise<GestureRecognizer> {
+export async function loadRecognizer(): Promise<HandLandmarker> {
   const fileset = await FilesetResolver.forVisionTasks(`${BASE}mediapipe`);
   const create = (delegate: 'GPU' | 'CPU') =>
-    GestureRecognizer.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: `${BASE}models/gesture_recognizer.task`, delegate },
+    HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: `${BASE}models/hand_landmarker.task`, delegate },
       runningMode: 'VIDEO',
       numHands: 2,
     });
@@ -21,7 +21,7 @@ export class Hands {
   private hands: NormalizedLandmark[][] = [];
   private world: Landmark[][] = [];
 
-  constructor(private recognizer: GestureRecognizer, private video: HTMLVideoElement, private canvas: HTMLCanvasElement) {
+  constructor(private recognizer: HandLandmarker, private video: HTMLVideoElement, private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
   }
 
@@ -31,7 +31,7 @@ export class Hands {
     if (video.readyState < 2) return [];
     if (video.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = video.currentTime;
-      const res = this.recognizer.recognizeForVideo(video, now);
+      const res = this.recognizer.detectForVideo(video, now);
       this.hands = res.landmarks;
       this.world = res.worldLandmarks;
     }
@@ -64,7 +64,7 @@ export class Hands {
     ctx.fillStyle = '#ffffff';
     for (const hand of this.hands) {
       ctx.beginPath();
-      for (const { start, end } of GestureRecognizer.HAND_CONNECTIONS) {
+      for (const { start, end } of HandLandmarker.HAND_CONNECTIONS) {
         ctx.moveTo(px(hand[start]), py(hand[start]));
         ctx.lineTo(px(hand[end]), py(hand[end]));
       }

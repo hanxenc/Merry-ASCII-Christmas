@@ -24,11 +24,21 @@ export class Sound {
   private noise: Tone.NoiseSynth;
   private sweep: Tone.Filter;
 
-  /** Call after a user tap: browsers only allow audio after one. */
-  static async start(): Promise<Sound> {
-    await Tone.start();
+  /**
+   * Call from a user tap: browsers only allow audio after one. Some phones are slow to allow it or
+   * suspend it later, so every tap, and coming back to the page, asks again until it plays.
+   */
+  static start(): Sound {
+    const wake = () => {
+      if (Tone.getContext().state !== 'running') Tone.start().catch(() => {});
+    };
+    wake();
+    document.addEventListener('pointerdown', wake);
+    document.addEventListener('visibilitychange', wake);
     return new Sound();
   }
+
+  get playing() { return Tone.getContext().state === 'running'; }
 
   private constructor() {
     const reverb = new Tone.Reverb({ decay: 3, wet: 0.35 }).toDestination();

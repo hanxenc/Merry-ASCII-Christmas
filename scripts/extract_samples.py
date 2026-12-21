@@ -9,11 +9,11 @@ import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
 
 out, videos = sys.argv[1], sys.argv[2:]
-model = os.path.join(os.path.dirname(__file__), '..', 'public', 'models', 'gesture_recognizer.task')
+model = os.path.join(os.path.dirname(__file__), '..', 'public', 'models', 'hand_landmarker.task')
 r4 = lambda v: round(v, 4)
 for video in videos:
     name = os.path.splitext(os.path.basename(video))[0]
-    rec = vision.GestureRecognizer.create_from_options(vision.GestureRecognizerOptions(
+    rec = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=model), running_mode=vision.RunningMode.VIDEO, num_hands=2))
     cap = cv2.VideoCapture(video)
     fps = cap.get(cv2.CAP_PROP_FPS)
@@ -23,7 +23,7 @@ for video in videos:
         if not ok: break
         t = int(i * 1000 / fps)
         img = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
-        res = rec.recognize_for_video(img, t)
+        res = rec.detect_for_video(img, t)
         hands = []
         for lm, world, side in zip(res.hand_landmarks, res.hand_world_landmarks, res.handedness):
             hands.append({

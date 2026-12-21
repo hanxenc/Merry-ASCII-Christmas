@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { createAsciiPass } from './ascii';
+import { AsciiEffect } from './ascii';
 import { Stage } from './stage';
 import { createTree } from './tree';
 import { GESTURE_ACTIONS, GESTURE_HINTS, GestureTracker, type ActionName, type GestureEvent, type GestureName } from './gestures';
@@ -22,20 +21,20 @@ const recBtn = $<HTMLButtonElement>('record');
 // --- Scene and ASCII rendering ---
 const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: false });
 const stage = new Stage(createTree());
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(stage.scene, stage.camera));
-const ascii = createAsciiPass();
-composer.addPass(ascii);
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.3, 0.35));
-composer.addPass(new OutputPass());
-
-// Slow devices step down: first fewer pixels, then bigger character cells. They step back up once it runs smoothly.
+// Slow devices step down to fewer pixels, and back up once it runs smoothly. Bigger character cells
+// were tried as a further step, but they barely save any work and look chunky.
 const QUALITY = [
   { ratio: Math.min(devicePixelRatio, 2), cellsAcross: 120 },
   { ratio: 1, cellsAcross: 120 },
-  { ratio: 1, cellsAcross: 90 },
 ];
 let quality = 0;
+
+const ascii = new AsciiEffect();
+const composer = new EffectComposer(renderer);
+composer.addPass(ascii.pass);
+// The glow stays at full resolution: at lower resolution it breaks into a grid of round blotches.
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.3, 0.35));
+composer.addPass(new OutputPass());
 
 function resize() {
   const { ratio, cellsAcross } = QUALITY[quality];
@@ -44,8 +43,14 @@ function resize() {
   renderer.setSize(w, h, false);
   composer.setPixelRatio(ratio);
   composer.setSize(w, h);
-  ascii.uniforms.resolution.value.set(w * ratio, h * ratio);
-  ascii.uniforms.cellSize.value = Math.max(2.5 * ratio, (w * ratio) / cellsAcross);
+  const sceneH = ascii.setSize(w * ratio, h * ratio, Math.max(2.5 * ratio, (w * ratio) / cellsAcross));
+  // three.js sizes points by the screen, so shrink them to match the smaller scene picture.
+  stage.scene.traverse((o) => {
+    if (!(o instanceof THREE.Points)) return;
+    const m = o.material as THREE.PointsMaterial;
+    m.userData.size ??= m.size;
+    m.size = (m.userData.size * sceneH) / (h * ratio);
+  });
   stage.setAspect(w / h);
   camCanvas.width = camCanvas.clientWidth * ratio;
   camCanvas.height = camCanvas.clientHeight * ratio;
@@ -105,6 +110,7 @@ function tick(now: number) {
   }
 
   stage.update(dt, now / 1000);
+  ascii.render(renderer, stage.scene, stage.camera);
   composer.render(dt);
   recorder?.frame();
   requestAnimationFrame(tick);
@@ -156,9 +162,9 @@ goBtn.disabled = false;
 goBtn.textContent = 'Start';
 goBtn.onclick = async () => {
   $('start').hidden = true;
-  // Sound must not hold up the camera: some browsers never finish starting audio.
-  Sound.start().then((s) => (sound = s), console.error);
-  recorder = new Recorder(camCanvas, stageCanvas, () => sound?.stream ?? voice);
+  sound = Sound.start();
+  // Until the browser lets audio play, the music's stream is silent, so record the voice on its own.
+  recorder = new Recorder(camCanvas, stageCanvas, () => (sound?.playing ? sound.stream : voice));
   camMsg.textContent = 'Starting camera…';
   try {
     const video = document.createElement('video');

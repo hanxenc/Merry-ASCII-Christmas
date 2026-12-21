@@ -190,7 +190,7 @@ function makeSnow(): [THREE.Points, Float32Array] {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({ color: '#6f7a90', size: 0.12, sizeAttenuation: true });
+  const mat = new THREE.PointsMaterial({ color: '#dfe8f5', size: 0.16, sizeAttenuation: true });
   const points = new THREE.Points(geo, mat);
   // Flakes start hidden below ground, so the bounds three.js computes once would cull them forever.
   points.frustumCulled = false;
