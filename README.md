@@ -2,7 +2,9 @@
 
 A Christmas tree drawn in text characters that you control with your hands through your webcam.
 
-**▶ Play it: https://raziel-xero.github.io/Merry-ASCII-Christmas/**
+**▶ Play it: https://hanxenc.github.io/Merry-ASCII-Christmas/**
+
+<img src="docs/screenshot.png" alt="The ASCII Christmas tree with the reindeer team and sleigh, drawn in coloured text characters" width="420">
 
 Open the link, press start, allow the camera, and hold your hands up where the camera can see them.
 
