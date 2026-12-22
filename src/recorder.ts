@@ -12,19 +12,6 @@ export class Recorder {
 
   get recording() { return this.rec !== null; }
 
-  private info = { start: 0, bytes: 0, chunks: 0, lastChunk: 0, error: '' };
-
-  /** For ?debug: whether the recording is still taking in data. */
-  get debug(): string {
-    const { rec, info } = this;
-    if (!rec) return '';
-    const now = performance.now();
-    const tracks = rec.stream.getTracks().map((t) => `${t.kind[0]}:${t.readyState}${t.muted ? ',muted' : ''}`).join(' ');
-    return `\nrec ${rec.mimeType} ${rec.state} ${((now - info.start) / 1000).toFixed(0)}s ` +
-      `${(info.bytes / 1024).toFixed(0)}kB ${info.chunks} chunks, last ${((now - info.lastChunk) / 1000).toFixed(1)}s ago ` +
-      `${tracks}${info.error ? ' ERR ' + info.error : ''}`;
-  }
-
   /** Call right after each render so the WebGL canvas still holds the frame. */
   frame() {
     if (!this.rec) return;
@@ -42,22 +29,15 @@ export class Recorder {
     this.audio()?.getAudioTracks().forEach((t) => stream.addTrack(t));
 
     // Every choice names a sound codec or none: a video-only codec list can record no sound.
-    const webmOnly = new URLSearchParams(location.search).get('fmt') === 'webm';
     const mimeType = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm']
-      .find((m) => (!webmOnly || m.includes('webm')) && MediaRecorder.isTypeSupported(m)) ?? '';
-    const options: MediaRecorderOptions & { videoKeyFrameIntervalCount?: number } = mimeType ? { mimeType } : {};
-    if (new URLSearchParams(location.search).get('kf') === 'off') options.videoKeyFrameIntervalCount = 1e6;
+      .find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
+    // Chrome asks for a key frame every 100 frames by default; an Android phone's MP4 encoder stalled on that
+    // request and the clip stopped there. Asking (almost) never lets the encoder place its own.
+    const options: MediaRecorderOptions & { videoKeyFrameIntervalCount?: number } = { videoKeyFrameIntervalCount: 1e6 };
+    if (mimeType) options.mimeType = mimeType;
     const rec = new MediaRecorder(stream, options);
     const chunks: Blob[] = [];
-    const info = { start: performance.now(), bytes: 0, chunks: 0, lastChunk: 0, error: '' };
-    this.info = info;
-    rec.onerror = (e) => (info.error = (e as ErrorEvent).error?.message ?? 'error');
-    rec.ondataavailable = (e) => {
-      info.chunks++;
-      info.bytes += e.data.size;
-      info.lastChunk = performance.now();
-      if (e.data.size) chunks.push(e.data);
-    };
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
       const type = rec.mimeType || 'video/webm';
       const ext = type.includes('mp4') ? 'mp4' : 'webm';

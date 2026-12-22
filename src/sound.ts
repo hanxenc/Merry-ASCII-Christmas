@@ -89,8 +89,18 @@ export class Sound {
 
   /** Mixes a microphone into recordings only, never the speakers. Returns a function that takes it out again. */
   addVoice(mic: MediaStream): () => void {
-    const source = Tone.getContext().createMediaStreamSource(mic);
-    source.connect(this.dest);
+    const ctx = Tone.getContext();
+    const source = ctx.createMediaStreamSource(mic);
+    // The browser's automatic gain pushes the voice to full volume, far over the music and into distortion:
+    // turn it down, and limit the peaks.
+    const level = ctx.createGain();
+    level.gain.value = 0.3;
+    // Threshold near the top: the browser adds back volume in proportion to how hard the limiter works.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.ratio.value = 20;
+    limiter.knee.value = 0;
+    source.connect(level).connect(limiter).connect(this.dest);
     return () => source.disconnect();
   }
 

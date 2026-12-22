@@ -104,7 +104,7 @@ function tick(now: number) {
 
   if (hands) {
     for (const e of tracker.update(hands.step(now), now)) fire(e);
-    if (debugEl) debugEl.textContent = tracker.debug + (recorder?.debug ?? '');
+    if (debugEl) debugEl.textContent = tracker.debug;
     watchFps(dt);
   }
 
