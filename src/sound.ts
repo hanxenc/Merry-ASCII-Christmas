@@ -60,7 +60,7 @@ export class Sound {
     }).connect(reverb);
     melodySynth.volume.value = -22;
     const bassSynth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.02, decay: 0.5, sustain: 0.3, release: 0.5 } }).connect(reverb);
-    bassSynth.volume.value = -20;
+    bassSynth.volume.value = -34;
 
     let beat = 0;
     const notes = MELODY.map(([note, len]) => {

@@ -104,7 +104,7 @@ function tick(now: number) {
 
   if (hands) {
     for (const e of tracker.update(hands.step(now), now)) fire(e);
-    if (debugEl) debugEl.textContent = tracker.debug;
+    if (debugEl) debugEl.textContent = tracker.debug + (recorder?.debug ?? '');
     watchFps(dt);
   }
 
@@ -198,8 +198,9 @@ recBtn.onclick = async () => {
   recBtn.disabled = true;
   // No echo cancellation: on Android Chrome it switches to phone-call audio, which stops the app's sound and
   // leaves the clip silent. The cost: without earphones the mic also hears the speaker, so the tune plays twice.
+  // Automatic gain and noise filtering stay on, or the voice is soft and carries a low hum from the room.
   voice = await navigator.mediaDevices
-    .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
     .catch(() => null);
   Sound.wake();
   const removeVoice = voice && sound ? sound.addVoice(voice) : null;
