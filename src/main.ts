@@ -196,9 +196,10 @@ recBtn.onclick = async () => {
   if (!recorder) return;
   if (recorder.recording) return recorder.stop();
   recBtn.disabled = true;
-  // No echo cancellation: on Android Chrome it switches to phone-call audio, which silences the app's sound.
+  // Echo cancellation keeps the speaker's music out of the mic; without it the clip plays the tune twice.
+  // On Android Chrome it switches to phone-call audio, which can pause the app's sound, so wake it again.
   voice = await navigator.mediaDevices
-    .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
     .catch(() => null);
   Sound.wake();
   const removeVoice = voice && sound ? sound.addVoice(voice) : null;
